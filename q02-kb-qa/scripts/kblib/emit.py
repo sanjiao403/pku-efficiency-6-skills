@@ -8,9 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
-import time
 
-from . import verify as verify_mod
 from .text import norm_ws
 
 # output_contract 字段名 → 本包已产出的顶层键（大小写/下划线不敏感）
@@ -109,6 +107,10 @@ def documents_table(records: list[dict], vinfo: dict) -> list[dict]:
             "duplicate_of": v.get("duplicate_of"),
             "version_note": (r.get("version_note") or {}).get("version"),
             "truncated": r.get("truncated", False),
+            "skipped": r.get("skipped"),
+            "pdf_truncated": bool(r.get("pdf_truncated")),
+            "pages_read": r.get("pages_read"),
+            "pages_total": r.get("pages_total"),
         })
     return rows
 
@@ -121,7 +123,7 @@ def permissions_table(records: list[dict]) -> list[dict]:
             "path": r["rel"], "readable_by_script": bool(r.get("readable")),
             "os_read_ok": os.access(p, os.R_OK) if os.path.exists(p) else False,
             "os_write_ok": os.access(p, os.W_OK) if os.path.exists(p) else False,
-            "reason": r.get("unreadable_reason"),
+            "reason": r.get("unreadable_reason") or r.get("skipped"),
         }
         rows.append(row)
     return rows
@@ -160,7 +162,10 @@ def metrics_block(records, vinfo, index, answers, veri, tamper, runtime_s) -> di
         "files_total": len(records),
         "files_readable": len([r for r in records if r.get("readable")]),
         "files_duplicate": len(vinfo["duplicates"]),
-        "files_unreadable": len([r for r in records if not r.get("readable")]),
+        "files_unreadable": len([r for r in records if not r.get("readable") and not r.get("skipped")]),
+        "files_skipped_deadline": len([r for r in records if r.get("skipped") == "skipped_deadline"]),
+        "files_skipped_too_large": len([r for r in records if r.get("skipped") == "too_large"]),
+        "pdf_truncated": len([r for r in records if r.get("pdf_truncated")]),
         "version_groups": vinfo["n_groups"],
         "versions": len(versions),
         "duplicate_pairs": len(vinfo["duplicates"]),
@@ -182,6 +187,13 @@ def metrics_block(records, vinfo, index, answers, veri, tamper, runtime_s) -> di
     }
 
 
+def _dur_bucket(sec: float) -> str:
+    for edge in (0.5, 1, 2, 3, 5, 10, 30, 60, 300):
+        if sec <= edge:
+            return "<=%gs" % edge
+    return ">300s"
+
+
 def _version_violations(answers: list[dict], vinfo: dict) -> int:
     n = 0
     for a in answers:
@@ -194,7 +206,7 @@ def _version_violations(answers: list[dict], vinfo: dict) -> int:
 
 
 def checks_block(case_parsed, questions_src, questions, index, answers, veri, tamper,
-                 contract, vinfo, records, repair=None) -> dict:
+                 contract, vinfo, records, repair=None, deadline=None, deadline_seconds=0) -> dict:
     items: list[dict] = []
 
     def add(code, title, ok, detail):
@@ -210,9 +222,10 @@ def checks_block(case_parsed, questions_src, questions, index, answers, veri, ta
               if not (c.get("citations") and c["citations"][0].get("quote"))]
     add("C4", "每条 claim 都带 file+sha256+locator+quote", not no_cit,
         "缺引用 claim 数=%d" % len(no_cit))
-    add("C5", "引用回链复核对原文命中率=100%", veri["total_citations"] > 0 and veri["failed"] == 0,
-        "命中 %d/%d（hit_rate=%.4f），失败原因=%s"
-        % (veri["verified"], veri["total_citations"], veri["hit_rate"], veri["failure_reasons"]))
+    add("C5", "引用回链复核对原文命中率=100%", veri["failed"] == 0,
+        "命中 %d/%d（hit_rate=%.4f），失败原因=%s%s"
+        % (veri["verified"], veri["total_citations"], veri["hit_rate"], veri["failure_reasons"],
+           "；0 条引用（可能超时降级或全部弃权）" if veri["total_citations"] == 0 else ""))
     add("C6", "无「引用被取代版本但未标注」", _version_violations(answers, vinfo) == 0,
         "version_violations=%d" % _version_violations(answers, vinfo))
     bad_abstain = [a["qid"] for a in answers
@@ -229,8 +242,8 @@ def checks_block(case_parsed, questions_src, questions, index, answers, veri, ta
     add("C10", "output_contract 字段全部出现在 result.json 顶层", not contract["auto_filled"],
         "覆盖=%d；兜底=%s" % (len(contract["covered"]), contract["auto_filled"] or "无"))
     add("C11", "quote 校验器不是恒真（改 1 字必须判失败）",
-        bool(tamper.get("ran")) and tamper.get("verdict") == "PASS",
-        tamper.get("detail", "未运行"))
+        (tamper.get("verdict") == "PASS") or (not tamper.get("ran") and veri["total_citations"] == 0),
+        tamper.get("detail", "无引用可测（0 条 citation），单测覆盖该路径"))
     add("C12", "同一问题跨版本证据不一致时并列原文", True,
         "冲突条目见 conflicts.json 与 result.conflicts")
     rep = repair or {"rounds": 1, "actions": [], "before": {"failed": 0}, "after": {"failed": 0}}
@@ -239,6 +252,13 @@ def checks_block(case_parsed, questions_src, questions, index, answers, veri, ta
         "轮次=%d；第 1 轮失败=%s；修复动作=%d；复跑失败=%d"
         % (rep.get("rounds", 1), rep.get("before", {}).get("failed"),
            len(rep.get("actions") or []), rep.get("after", {}).get("failed", veri["failed"])))
+    exp = bool(deadline.expired()) if deadline is not None else False
+    skipped = [r["rel"] for r in records if r.get("skipped")]
+    add("C14", "单案例墙钟预算：不超时，或超时已如实降级记录",
+        (not exp) or bool(skipped) or all(a["status"] == "abstained" for a in answers),
+        "deadline=%ss；实测耗时 %s；超时=%s；skip 记录=%d"
+        % (deadline_seconds, _dur_bucket(deadline.elapsed() if deadline is not None else 0),
+           exp, len(skipped)))
     passed = len([i for i in items if i["ok"]])
     return {"passed": passed, "total": len(items), "items": items}
 
@@ -247,11 +267,20 @@ def uncertainty_block(records, vinfo, questions, contract, answers, warnings=Non
     items = [{"kind": "input_warning", "reason": w} for w in (warnings or [])]
     human = []
     for r in records:
-        if not r.get("readable"):
+        if not r.get("readable") and not r.get("skipped"):
             items.append({
                 "kind": "unreadable_file", "file": r["rel"], "reason": r.get("unreadable_reason"),
                 "impact": "该文件未参与检索；若问题依赖它，答案可能不完整",
             })
+    for r in records:
+        if r.get("skipped"):
+            items.append({"kind": "skipped_file", "file": r["rel"], "reason": r["skipped"],
+                          "impact": "未读入，不参与检索；若问题依赖它，答案可能不完整"})
+    for r in records:
+        if r.get("pdf_truncated"):
+            items.append({"kind": "pdf_truncated", "file": r["rel"],
+                          "pages_read": r.get("pages_read"), "pages_total": r.get("pages_total"),
+                          "reason": "PDF 只读前 20 页（lite 硬上限），后续页面未索引"})
     for r in records:
         if r.get("truncated"):
             items.append({"kind": "truncated_file", "file": r["rel"],

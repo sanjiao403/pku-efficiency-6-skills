@@ -19,7 +19,7 @@ MAX_QUOTE = 600
 
 
 def answer_all(questions: list[dict], index, vinfo: dict, records: list[dict],
-               unreadable: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
+               unreadable: list[dict], deadline=None) -> tuple[list[dict], list[dict], list[dict]]:
     answers: list[dict] = []
     logs: list[dict] = []
     conflicts: list[dict] = []
@@ -28,6 +28,20 @@ def answer_all(questions: list[dict], index, vinfo: dict, records: list[dict],
 
     for q in questions:
         qid, question = q["qid"], q["question"]
+        if deadline is not None and deadline.expired():
+            answers.append({
+                "qid": qid, "question": question, "status": "abstained",
+                "answer": "时间预算耗尽，未对该问题执行检索与作答（skipped_deadline）。",
+                "answer_style": "skipped_deadline", "claims": [], "used_versions": [],
+                "version_note": None,
+                "missing_evidence": {"reason": "skipped_deadline",
+                                     "detail": "单案例墙钟预算耗尽，未检索；不冒充已回答",
+                                     "missing_terms": [], "what_would_help": "增大 --deadline 或缩小知识库"},
+                "notes": ["skipped_deadline"], "confidence": 0.0,
+            })
+            logs.append({"qid": qid, "question": question, "skipped": "skipped_deadline",
+                         "query_terms": [], "hits": [], "missing_terms": []})
+            continue
         res = index.search(question, k=8)
         log = {
             "qid": qid, "question": question, "query_terms": sorted(res["terms"].items(), key=lambda x: (-x[1], x[0]))[:16],

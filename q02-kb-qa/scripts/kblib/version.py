@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 
-from .text import is_copy_name, norm_ws, strip_version_suffix
+from .text import is_copy_name, strip_version_suffix
 
 
 def _vtuple(v: str | None) -> tuple | None:
@@ -35,6 +35,8 @@ def _base_key(stem: str) -> tuple[str, str | None]:
 def build(records: list[dict], case_docs: dict | None = None) -> dict:
     """records: ingest.scan 的输出（会被就地补字段）。case_docs: {rel|name: meta}。"""
     case_docs = case_docs or {}
+    # 超时/超限跳过的文件不参与版本/重复判定（它们没有内容可判）
+    records = [r for r in records if not r.get("skipped")]
     # ---------- 1. 分组键
     for r in records:
         meta = _meta_for(r, case_docs)

@@ -46,6 +46,7 @@
 | `verification` | obj | `{round1, round2, repair, tamper_check}` |
 | `contract` | obj | `{covered, auto_filled, fields}`；`auto_filled` 非空说明契约字段无内置映射，需人工校正 |
 | `outputs` | obj | 产物名 → 文件名 |
+| `budget` | obj | `{deadline_seconds, deadline_exceeded, elapsed_seconds_bucket}`（lite 墙钟预算与是否降级） |
 
 ## 3. `answers.jsonl` / claim / citation
 
@@ -74,7 +75,7 @@
 
 `file_id, path, name, ext, size, mtime, sha256, readable, unreadable_reason, extractor, title,
 pages, blocks, text_chars, version_id, version_label, group_id, is_current, duplicate_of,
-version_note, truncated`
+version_note, truncated, skipped, pdf_truncated, pages_read, pages_total`
 
 `index.json` 另有 `excluded_files[]`（`rel + reason=question_or_task_file_not_evidence`）与
 `walk_errors[]`（目录不可读）。

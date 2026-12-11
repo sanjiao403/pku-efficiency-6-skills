@@ -81,11 +81,16 @@ numbers_only_in_first, numbers_only_in_second}` + `resolution`。
 - 灵敏度自证：`tamper_check` 把第 1 条 quote 改 1 个字符再复核，必须判失败（`C11`）。
   这证明校验不是恒真——是本作品「可核验性」的硬证据。
 
-## 8. 性能与预算
+## 8. 性能与预算（lite）
 
-- 纯 stdlib、无网络、无子进程（除非环境有 `pdftotext`，一次调用 25s 超时）。
-- 合成 10 文件库实测 0.19–0.29s、峰值 RSS ≈20MB；3 案例 ×3 重复远低于 900s 预算。
-- 幂等：所有 dict/list 排序都有确定性 tie-break（不含时间戳/随机数/PYTHONHASHSEED 依赖）。
+- 纯 stdlib、无网络、无子进程（除非环境有 `pdftotext`，一次调用 ≤20s 且受 deadline 约束）。
+- 单案例墙钟预算 `--deadline 5`（默认）：`kblib/deadline.py` 在**每文件/每页/每题**开始前检查；
+  超时只降级：已索引文件照常回答，未处理文件记 `skipped_deadline`、未答题记
+  `missing_evidence.reason=skipped_deadline`，全部进 `uncertainty` 与 `checks.C14`，不抛异常。
+- PDF 最多 20 页（三条路径都截断）；截断记 `pdf_truncated=true` + `pages_read`，不假装读全。
+- 单文件读取上限 8MB（`too_large` 跳过）；PDF 解压总量 16MB、单流 8MB。
+- 合成 10 文件库实测 0.19–0.44s、峰值 RSS ≈20MB；3 案例 ×3 重复远低于 900s 预算。
+- 幂等：所有 dict/list 排序都有确定性 tie-break；耗时不写精确值（只写 `elapsed_seconds_bucket`）。
 
 ## 9. 可改进方向
 

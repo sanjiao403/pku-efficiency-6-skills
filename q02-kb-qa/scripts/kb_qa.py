@@ -22,7 +22,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from kblib import answer as answer_mod          # noqa: E402
+from kblib import answer as answer_mod
+from kblib.deadline import Deadline          # noqa: E402
 from kblib import case as case_mod              # noqa: E402
 from kblib import emit as emit_mod              # noqa: E402
 from kblib import ingest as ingest_mod          # noqa: E402
@@ -69,11 +70,14 @@ def main() -> int:
     ap.add_argument("--out", default=d["out"])
     ap.add_argument("--work", default=d["work"])
     ap.add_argument("--max-questions", type=int, default=40)
+    ap.add_argument("--deadline", type=float, default=5.0,
+                    help="单案例墙钟预算（秒，默认 5；<=0 表示不限制）。超时降级不抛异常")
     ap.add_argument("--no-tamper", action="store_true", help="跳过校验器灵敏度自证")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
 
     t0 = time.time()
+    dl = Deadline(args.deadline)
     os.makedirs(args.out, exist_ok=True)
     os.makedirs(args.work, exist_ok=True)
     log_lines: list[str] = []
@@ -84,7 +88,7 @@ def main() -> int:
             print(s)
 
     try:
-        run(args, log, t0)
+        run(args, log, t0, dl)
     except Exception as e:                                       # 坏输入也必须留下可解析骨架
         log("[ERROR] %s: %s" % (e.__class__.__name__, e))
         log(traceback.format_exc()[-1500:])
@@ -100,7 +104,7 @@ def main() -> int:
     return 0
 
 
-def run(args, log, t0: float) -> None:
+def run(args, log, t0: float, dl: Deadline) -> None:
     case = {}
     case_parsed = False
     warnings: list[str] = []
@@ -138,9 +142,11 @@ def run(args, log, t0: float) -> None:
             skip_paths.add(fp)
     if qsrc.startswith("file:"):
         skip_paths.add(os.path.join(args.input, qsrc[5:]))
-    records, walk_errors, excluded = ingest_mod.scan(args.input, skip_paths)
-    log("[3/6] 扫描文件 %d 个；排除问题/任务文件 %d 个；目录/权限问题 %d 条"
-        % (len(records), len(excluded), len(walk_errors)))
+    records, walk_errors, excluded = ingest_mod.scan(args.input, skip_paths, dl)
+    skipped = [r for r in records if r.get("skipped")]
+    log("[3/6] 扫描文件 %d 个；排除问题/任务文件 %d 个；超时跳过 %d；目录/权限问题 %d 条"
+        % (len(records), len(excluded), len([r for r in skipped if r.get("skipped") == "skipped_deadline"]),
+           len(walk_errors)))
     for e in excluded:
         log("      排除 %s（%s）" % (e["rel"], e["reason"]))
     docs_meta = version_mod.doc_meta_from_case(case)
@@ -157,10 +163,11 @@ def run(args, log, t0: float) -> None:
         % (vinfo["n_groups"], vinfo["n_versions"], len(vinfo["duplicates"]),
            len(vinfo["conflicts"]), len(vinfo["unreadable"])))
 
-    index = retrieve_mod.Index(records, vinfo)
+    index = retrieve_mod.Index(records, vinfo, dl)
     log("[4/6] 索引文本块 %d 个" % len(index.passages))
 
-    answers, logs, qconf = answer_mod.answer_all(questions, index, vinfo, records, vinfo["unreadable"])
+    answers, logs, qconf = answer_mod.answer_all(questions, index, vinfo, records,
+                                                 vinfo["unreadable"], dl)
     all_conflicts = vinfo["conflicts"] + qconf
     log("[5/6] 回答：answered %d / partial %d / abstained %d；版本冲突 %d"
         % (len([a for a in answers if a["status"] == "answered"]),
@@ -178,6 +185,8 @@ def run(args, log, t0: float) -> None:
     em.write_json("index.json", {
         "case_id": cid, "input_dir": args.input,
         "documents": docs, "walk_errors": walk_errors, "excluded_files": excluded,
+        "skipped_files": [{"rel": r["rel"], "reason": r.get("skipped")} for r in skipped],
+        "budget": {"deadline_seconds": args.deadline, "deadline_exceeded": dl.expired()},
         "passages": len(index.passages),
     })
     em.write_json("versions.json", {
@@ -189,7 +198,6 @@ def run(args, log, t0: float) -> None:
     })
     em.write_json("conflicts.json", {"case_id": cid, "count": len(all_conflicts), "items": all_conflicts})
     em.write_json("permissions.json", {"case_id": cid, "items": perms})
-    em.write_jsonl("retrieval-log.jsonl", logs)
 
     # ---- 第 1 轮复核
     veri = verify_mod.verify(args.input, answers, emap)
@@ -245,6 +253,7 @@ def run(args, log, t0: float) -> None:
                 "readable": metrics["files_readable"],
                 "extractors": metrics["extractors"],
                 "excluded_question_files": [e["rel"] for e in excluded],
+                "skipped_files": [{"rel": r["rel"], "reason": r.get("skipped")} for r in skipped],
             },
         },
         "answers": answers,
@@ -262,6 +271,8 @@ def run(args, log, t0: float) -> None:
         "uncertainty": emit_mod.uncertainty_block(records, vinfo, questions, {"auto_filled": []}, answers),
         "changelog": _changelog(len(records), len(index.passages), len(answers), veri),
         "outputs": {k: os.path.basename(v) for k, v in em.paths.items()},
+        "budget": {"deadline_seconds": args.deadline, "deadline_exceeded": dl.expired(),
+                   "elapsed_seconds_bucket": _bucket(dl.elapsed())},
         "notes": [
             "答案采用抽取式（逐句照抄原文）以保证可回链；未做自由改写，避免引入无出处内容。",
             "每条 claim 的 citations[0].locator.char_span 是抽取全文的绝对偏移，复核以它为准。",
@@ -277,7 +288,8 @@ def run(args, log, t0: float) -> None:
     result["uncertainty"] = emit_mod.uncertainty_block(records, vinfo, questions, result["contract"],
                                                        answers, warnings, excluded)
     result["checks"] = emit_mod.checks_block(case_parsed, qsrc, questions, index, answers,
-                                            veri, tamper, result["contract"], vinfo, records, repair)
+                                            veri, tamper, result["contract"], vinfo, records, repair,
+                                            dl, args.deadline)
     result["status"] = _status(answers, records, questions, veri)
     result["summary"] = _summary(cid, result["metrics"])
     result["outputs"] = {k: os.path.basename(v) for k, v in em.paths.items()}
@@ -292,6 +304,14 @@ def run(args, log, t0: float) -> None:
     log("[6/6] 产物 %d 个已写入 %s；status=%s；checks %d/%d"
         % (len(result["outputs"]), args.out, result["status"],
            result["checks"]["passed"], result["checks"]["total"]))
+
+
+def _bucket(sec: float) -> str:
+    """耗时分桶（避免把精确耗时写进产物，破坏幂等）。"""
+    for edge in (0.5, 1, 2, 3, 5, 10, 30, 60, 300):
+        if sec <= edge:
+            return "<=%gs" % edge
+    return ">300s"
 
 
 def _status(answers, records, questions, veri) -> str:

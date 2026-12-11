@@ -22,7 +22,10 @@
 | 目录不可读 | `walk_errors` + `conflicts[kind=directory_permission_denied]` | `index.json.walk_errors` |
 | 空文件 | `empty_file`，可读但 0 块 | `documents[]` |
 | 二进制/编码异常 | `binary_like` / `decode_failed`，不硬解 | `documents[].unreadable_reason` |
-| >3MB 文本 | 只索引前 3MB，`truncated=true` | `uncertainty[kind=truncated_file]` |
+| >4MB 文本 | 只索引前 4MB，`truncated=true` | `uncertainty[kind=truncated_file]` |
+| 单文件 >8MB | `too_large` 跳过并记录，不读取 | `documents[].skipped`、`uncertainty[kind=skipped_file]` |
+| 墙钟超预算（`--deadline 5`） | 已索引的照常回答；未处理文件/题标 `skipped_deadline`；不抛异常 | `checks.C14`、`uncertainty`、`budget` |
+| PDF >20 页 | 只读前 20 页，`pdf_truncated=true` + `pages_read` | `documents[]`、`uncertainty[kind=pdf_truncated]` |
 
 ## 3. PDF
 
@@ -34,6 +37,7 @@
 | 扫描件/无文本层 | 三级全失败 → `pdf_no_text_layer_or_unsupported`，`unreadable` |
 | 中文嵌入字体（CID） | 可能乱码（无 ToUnicode 解析），已在 `uncertainty[kind=pdf_extraction]` 声明 |
 | 加密 PDF | 解析失败 → 标 `unreadable`，不猜内容 |
+| PDF 解压总量 >16MB | 截断，不 OOM | 同 `pdf_truncated` |
 
 **已知风险**：内置提取器的页码是「内容流顺序」，不等于物理页号；对多页 PDF 建议以 `char_span`
 为准复核（`verify_citations.py` 就是这么做的）。

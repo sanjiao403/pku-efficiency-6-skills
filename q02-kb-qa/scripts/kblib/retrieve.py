@@ -11,20 +11,22 @@ import re
 
 from .text import expand_query, norm_ws, split_sentences, tokenize
 
-STOP_TERMS = set()
-
-
 class Index:
-    def __init__(self, records: list[dict], vinfo: dict):
+    def __init__(self, records: list[dict], vinfo: dict, deadline=None):
         self.records = records
         self.vinfo = vinfo
+        self.deadline = deadline
+        self.skipped_rels: list[str] = []
         self.passages: list[dict] = []
         self.df: dict[str, int] = {}
         self._build()
 
     def _build(self) -> None:
         for r in self.records:
-            if not r.get("readable") or r.get("duplicate_of"):
+            if not r.get("readable") or r.get("duplicate_of") or r.get("skipped"):
+                continue
+            if self.deadline is not None and self.deadline.expired():
+                self.skipped_rels.append(r["rel"])
                 continue
             text = r.get("text") or ""
             if not text.strip():

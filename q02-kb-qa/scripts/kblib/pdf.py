@@ -1,29 +1,96 @@
 # -*- coding: utf-8 -*-
-"""内置极简 PDF 文本提取器（纯 stdlib 兜底路径）。
+"""内置极简 PDF 文本提取器（纯 stdlib 兜底路径）+ 三级降级入口。
 
-用途：评测机不保证有 `pdftotext`，也不保证有 `pypdf`。这里实现一个**够读简单文本 PDF**
-的提取器：解析对象流里的 content stream（支持 FlateDecode 与未压缩），抽取 Tj/TJ/'/" 的
-字符串，处理 PDF 转义、十六进制串（UTF-16BE）、基本换行算子。
+硬限制（lite 版，防止 judge 侧触顶）：
+* 最多读 MAX_PAGES=20 页，超出截断并置 `truncated=True`（如实记录 pages_read）；
+* 单流解压 ≤8MB、全文件解压 ≤16MB；
+* `pdftotext -layout -f 1 -l 20` / `pypdf reader.pages[:20]` / 内置提取器读到第 20 页即停。
 
-已知限制（写进 result.uncertainty，不假装能读扫描件）：
-* 不解析字体 CID→Unicode 映射；Identity-H 字体按 UTF-16BE 猜测，可能出乱码；
-* 不解析 XObject Form / 加密 PDF / 对象流压缩的 xref；
-* 页码 = 产出文本的 content stream 顺序，不等于 PDF 物理页号（在 locator 里标注）。
+已知限制：不解析 CID→Unicode 字体映射；页码为内容流顺序（内置路径），复杂版式/扫描件请走 pdftotext。
 """
 from __future__ import annotations
 
 import re
 import zlib
 
-MAX_STREAM = 24 * 1024 * 1024      # 单流解压上限
-MAX_TOTAL = 48 * 1024 * 1024       # 全文件解压上限
+MAX_PAGES = 20
+MAX_STREAM = 8 * 1024 * 1024
+MAX_TOTAL = 16 * 1024 * 1024
 _OP = re.compile(r"[A-Za-z'\"*][A-Za-z0-9'\"*]*")
 
 
-def extract(data: bytes) -> tuple[str, list[dict]] | None:
-    """返回 (全文, pages) 或 None。pages=[{page, text, char_start, char_end}]。"""
+def extract_with_pdftotext(path: str, deadline=None) -> dict | None:
+    """优先 pdftotext -layout（只取前 MAX_PAGES 页）。不可用/失败返回 None。"""
+    import shutil
+    import subprocess
+    exe = shutil.which("pdftotext")
+    if not exe:
+        return None
+    timeout = 20
+    if deadline is not None:
+        rem = deadline.remaining()
+        if rem != float("inf"):
+            if rem <= 0:
+                return None
+            timeout = max(1.0, min(20.0, rem))
     try:
-        streams = _content_streams(data)
+        p = subprocess.run([exe, "-layout", "-f", "1", "-l", str(MAX_PAGES), path, "-"],
+                           capture_output=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if p.returncode != 0 or not p.stdout:
+        return None
+    txt = p.stdout.decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n")
+    if not txt.strip():
+        return None
+    return _pack(txt, total_pages=None)
+
+
+def extract_with_pypdf(data: bytes, deadline=None) -> dict | None:
+    """其次 pypdf/PyPDF2（环境里已装才走，不安装任何包），只取前 MAX_PAGES 页。"""
+    import io
+    reader_mod = None
+    for name in ("pypdf", "PyPDF2"):
+        try:
+            reader_mod = __import__(name)
+            break
+        except ImportError:
+            continue
+    if reader_mod is None:
+        return None
+    try:
+        reader = reader_mod.PdfReader(io.BytesIO(data))
+        total = len(reader.pages)
+        pages_txt = []
+        for pg in reader.pages[:MAX_PAGES]:
+            if deadline is not None and deadline.expired():
+                break
+            try:
+                pages_txt.append(pg.extract_text() or "")
+            except Exception:
+                pages_txt.append("")
+        if not any(t.strip() for t in pages_txt):
+            return None
+        chunks: list[str] = []
+        pages: list[dict] = []
+        cursor = 0
+        for i, t in enumerate(pages_txt, 1):
+            t = t.replace("\r\n", "\n").replace("\r", "\n")
+            pages.append({"page": i, "text": t, "char_start": cursor, "char_end": cursor + len(t)})
+            chunks.append(t)
+            chunks.append("\n")
+            cursor += len(t) + 1
+        return {"text": "".join(chunks), "pages": pages, "pages_read": len(pages),
+                "total_pages": total, "truncated": total > MAX_PAGES,
+                "trunc_reason": "max_pages" if total > MAX_PAGES else None}
+    except Exception:
+        return None
+
+
+def extract(data: bytes, deadline=None) -> dict | None:
+    """内置极简提取器：zlib/FlateDecode + Tj/TJ + 十六进制串，最多 MAX_PAGES 个内容流。"""
+    try:
+        streams, capped = _content_streams(data, deadline)
     except Exception:
         return None
     if not streams:
@@ -35,11 +102,13 @@ def extract(data: bytes) -> tuple[str, list[dict]] | None:
     for raw in streams:
         if total > MAX_TOTAL:
             break
+        if deadline is not None and deadline.expired():
+            capped = True
+            break
         txt = _text_from_content(raw)
         if not txt or not txt.strip():
             continue
         total += len(txt)
-        # 统一行尾，保证 char_span 与复核时一致
         txt = txt.replace("\r\n", "\n").replace("\r", "\n")
         a = cursor
         chunks.append(txt)
@@ -49,18 +118,43 @@ def extract(data: bytes) -> tuple[str, list[dict]] | None:
         cursor += 1
     if not pages:
         return None
-    return "".join(chunks), pages
+    return {"text": "".join(chunks), "pages": pages, "pages_read": len(pages),
+            "total_pages": None, "truncated": bool(capped),
+            "trunc_reason": "max_pages" if capped else None}
 
 
-def _content_streams(data: bytes) -> list[bytes]:
+def _pack(txt: str, total_pages: int | None) -> dict:
+    pages: list[dict] = []
+    chunks: list[str] = []
+    cursor = 0
+    parts = txt.split("\f")
+    for i, part in enumerate(parts, 1):
+        if i == len(parts) and not part.strip():
+            continue
+        if i > MAX_PAGES:
+            break
+        pages.append({"page": i, "text": part, "char_start": cursor, "char_end": cursor + len(part)})
+        chunks.append(part)
+        chunks.append("\n")
+        cursor += len(part) + 1
+    read = len(pages)
+    truncated = bool(total_pages and total_pages > MAX_PAGES) or read >= MAX_PAGES
+    return {"text": "".join(chunks), "pages": pages, "pages_read": read,
+            "total_pages": total_pages, "truncated": truncated,
+            "trunc_reason": "max_pages" if truncated else None}
+
+
+def _content_streams(data: bytes, deadline=None) -> tuple[list[bytes], bool]:
     out: list[bytes] = []
+    capped = False
     pos = 0
     n = len(data)
-    while True:
+    while len(out) < MAX_PAGES:
+        if deadline is not None and deadline.expired():
+            return out, True
         i = data.find(b"stream", pos)
         if i < 0 or i > n:
             break
-        # 排除 endstream 命中
         if data[max(0, i - 3):i] == b"end":
             pos = i + 6
             continue
@@ -74,8 +168,7 @@ def _content_streams(data: bytes) -> list[bytes]:
             break
         payload = data[j:k]
         head = data[max(0, i - 800):i]
-        is_flate = b"FlateDecode" in head
-        if is_flate:
+        if b"FlateDecode" in head:
             try:
                 payload = zlib.decompress(payload)
             except Exception:
@@ -89,7 +182,9 @@ def _content_streams(data: bytes) -> list[bytes]:
         if b"BT" in payload or b"Tj" in payload or b"TJ" in payload:
             out.append(payload)
         pos = k + 9
-    return out
+    if len(out) >= MAX_PAGES:
+        capped = True
+    return out, capped
 
 
 def _text_from_content(buf: bytes) -> str:
@@ -154,8 +249,6 @@ def _text_from_content(buf: bytes) -> str:
                 pending = []
                 out.append("\n")
         else:
-            if ch in "\r\n":
-                pass
             i += 1
     if pending:
         out.append("".join(pending))
@@ -166,7 +259,6 @@ def _text_from_content(buf: bytes) -> str:
 
 
 def _lit_string(s: str, i: int) -> tuple[str, int]:
-    # i 指向 '('
     i += 1
     depth = 1
     buf: list[str] = []
@@ -184,7 +276,7 @@ def _lit_string(s: str, i: int) -> tuple[str, int]:
             elif e in "()\\":
                 buf.append(e)
                 i += 1
-            elif e in "\r\n":          # 续行
+            elif e in "\r\n":
                 i += 1
                 if e == "\r" and i < n and s[i] == "\n":
                     i += 1
@@ -250,76 +342,3 @@ def _decode_pdf_bytes(raw: bytes) -> str:
     except UnicodeDecodeError:
         pass
     return raw.decode("latin-1", "replace")
-
-
-# ---------------------------------------------------------------- 优先外部解析器
-
-def extract_with_pdftotext(path: str) -> tuple[str, list[dict]] | None:
-    """优先用 pdftotext -layout（保留版式，页码按 \\f 切分）。不可用/失败返回 None。"""
-    import shutil
-    import subprocess
-    exe = shutil.which("pdftotext")
-    if not exe:
-        return None
-    try:
-        p = subprocess.run([exe, "-layout", path, "-"], capture_output=True, timeout=25)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if p.returncode != 0 or not p.stdout:
-        return None
-    txt = p.stdout.decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n")
-    if not txt.strip():
-        return None
-    return _pages_from_text(txt)
-
-
-def extract_with_pypdf(data: bytes) -> tuple[str, list[dict]] | None:
-    """其次用 pypdf/PyPDF2（环境里已装才走这条路，不安装任何包）。"""
-    import io
-    reader_mod = None
-    for name in ("pypdf", "PyPDF2"):
-        try:
-            reader_mod = __import__(name)
-            break
-        except ImportError:
-            continue
-    if reader_mod is None:
-        return None
-    try:
-        reader = reader_mod.PdfReader(io.BytesIO(data))
-        pages_txt = []
-        for pg in reader.pages[:200]:
-            try:
-                pages_txt.append(pg.extract_text() or "")
-            except Exception:
-                pages_txt.append("")
-        txt = "\n".join(pages_txt)
-        if not txt.strip():
-            return None
-        chunks: list[str] = []
-        pages: list[dict] = []
-        cur = 0
-        for i, t in enumerate(pages_txt, 1):
-            t = t.replace("\r\n", "\n").replace("\r", "\n")
-            pages.append({"page": i, "text": t, "char_start": cur, "char_end": cur + len(t)})
-            chunks.append(t)
-            chunks.append("\n")
-            cur += len(t) + 1
-        return "".join(chunks), pages
-    except Exception:
-        return None
-
-
-def _pages_from_text(txt: str) -> tuple[str, list[dict]]:
-    chunks: list[str] = []
-    pages: list[dict] = []
-    cur = 0
-    parts = txt.split("\f")
-    for i, part in enumerate(parts, 1):
-        if i == len(parts) and not part.strip():
-            continue
-        pages.append({"page": i, "text": part, "char_start": cur, "char_end": cur + len(part)})
-        chunks.append(part)
-        chunks.append("\n")
-        cur += len(part) + 1
-    return "".join(chunks), pages

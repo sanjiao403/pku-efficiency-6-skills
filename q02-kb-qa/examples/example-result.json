@@ -1,6 +1,6 @@
 {
   "case_id": "example-kb-qa-demo",
-  "_comment": "【合成示例输出，非官方案例结果】由本地合成知识库（10 文件、协议 3 版本、1 重复副本、1 权限受限、2 个 PDF）真实运行得到，仅保留 2 题并裁剪大字段。真实案例请以 result.json 为准。",
+  "_comment": "【合成示例输出，非官方案例结果】lite 版在本地合成知识库（10 文件、协议 3 版本、1 重复副本、1 权限受限、2 个 PDF）真实运行得到，仅保留 2 题并裁剪大字段。真实案例请以 result.json 为准。",
   "status": "partial",
   "summary": "case q02-sample-pku-bio：10 个文件（可读 9、重复 1、不可读 1），7 个版本组/9 个版本，6 个问题（answered 5 / partial 0 / abstained 1），8 条引用全部回链（hit_rate=1.00），版本违规 0，冲突 1。",
   "answers": [
@@ -142,7 +142,11 @@
       "is_current": true,
       "duplicate_of": null,
       "version_note": null,
-      "truncated": false
+      "truncated": false,
+      "skipped": null,
+      "pdf_truncated": false,
+      "pages_read": null,
+      "pages_total": null
     },
     {
       "file_id": "F005",
@@ -165,7 +169,11 @@
       "is_current": false,
       "duplicate_of": null,
       "version_note": "1",
-      "truncated": false
+      "truncated": false,
+      "skipped": null,
+      "pdf_truncated": false,
+      "pages_read": null,
+      "pages_total": null
     },
     {
       "file_id": "F006",
@@ -188,7 +196,11 @@
       "is_current": false,
       "duplicate_of": "protocol_v2.md",
       "version_note": "2",
-      "truncated": false
+      "truncated": false,
+      "skipped": null,
+      "pdf_truncated": false,
+      "pages_read": null,
+      "pages_total": null
     },
     {
       "file_id": "F007",
@@ -211,7 +223,11 @@
       "is_current": false,
       "duplicate_of": null,
       "version_note": "2",
-      "truncated": false
+      "truncated": false,
+      "skipped": null,
+      "pdf_truncated": false,
+      "pages_read": null,
+      "pages_total": null
     },
     {
       "file_id": "F008",
@@ -234,7 +250,11 @@
       "is_current": true,
       "duplicate_of": null,
       "version_note": "3",
-      "truncated": false
+      "truncated": false,
+      "skipped": null,
+      "pdf_truncated": false,
+      "pages_read": null,
+      "pages_total": null
     }
   ],
   "versions": [
@@ -487,6 +507,9 @@
     "files_readable": 9,
     "files_duplicate": 1,
     "files_unreadable": 1,
+    "files_skipped_deadline": 0,
+    "files_skipped_too_large": 0,
+    "pdf_truncated": 0,
     "version_groups": 7,
     "versions": 9,
     "conflicts": 1,
@@ -500,8 +523,8 @@
     "tamper_check": "PASS"
   },
   "checks": {
-    "passed": 13,
-    "total": 13,
+    "passed": 14,
+    "total": 14,
     "items": [
       {
         "code": "C1",
@@ -580,6 +603,12 @@
         "title": "两轮自检：先复核，不通过则修复并复跑",
         "ok": true,
         "detail": "轮次=1；第 1 轮失败=0；修复动作=0；复跑失败=0"
+      },
+      {
+        "code": "C14",
+        "title": "单案例墙钟预算：不超时，或超时已如实降级记录",
+        "ok": true,
+        "detail": "deadline=5.0s；实测耗时 <=0.5s；超时=False；skip 记录=0"
       }
     ]
   },
@@ -803,5 +832,10 @@
     "hit_rate": 1.0,
     "failed": 0,
     "tamper_check": "PASS"
+  },
+  "budget": {
+    "deadline_seconds": 5.0,
+    "deadline_exceeded": false,
+    "elapsed_seconds_bucket": "<=0.5s"
   }
 }

@@ -9,24 +9,25 @@ char_start..char_end 是**抽取全文的绝对偏移**，是回链的唯一真�
 """
 from __future__ import annotations
 
-import json
 import os
 import re
 import zipfile
 
 from . import pdf
-from .text import find_version_note, norm_ws, sha256_bytes, strip_version_suffix
+from .text import find_version_note, norm_ws, sha256_bytes
 
 TEXT_EXT = {".txt", ".md", ".markdown", ".csv", ".tsv", ".json", ".jsonl", ".yaml", ".yml",
             ".log", ".tex", ".bib", ".py", ".html", ".htm", ".rst", ".ini", ".cfg", ".xml"}
 PDF_EXT = {".pdf"}
 DOCX_EXT = {".docx"}
 SKIP_NAMES = {".DS_Store", "Thumbs.db"}
-MAX_TEXT = 3 * 1024 * 1024          # 单文件抽文本上限（字符）
+MAX_TEXT = 4 * 1024 * 1024          # 单文件抽文本上限（字符）
 MAX_BLOCK = 1600                    # 单块最大字符，超过再切
+MAX_FILE_BYTES = 8 * 1024 * 1024    # 单文件读取上限（lite 硬门，超过标 too_large）
 
 
-def scan(input_dir: str, skip_paths: set[str] | None = None) -> tuple[list[dict], list[dict], list[dict]]:
+def scan(input_dir: str, skip_paths: set[str] | None = None,
+         deadline=None) -> tuple[list[dict], list[dict], list[dict]]:
     """扫描知识库。skip_paths 里的文件（case.json / task.md / 问题清单）**不是证据**，不建索引：
     否则问题文本会与自己匹配，出现"用问题回答问题"的假答案。"""
     recs: list[dict] = []
@@ -50,12 +51,34 @@ def scan(input_dir: str, skip_paths: set[str] | None = None) -> tuple[list[dict]
                 excluded.append({"rel": os.path.relpath(p, input_dir).replace(os.sep, "/"),
                                  "reason": "question_or_task_file_not_evidence"})
                 continue
-            rec = _one_file(p, input_dir)
-            recs.append(rec)
+            if deadline is not None and deadline.expired():
+                recs.append(_skip_rec(p, input_dir, "skipped_deadline"))
+                continue
+            recs.append(_one_file(p, input_dir, deadline))
     return recs, walk_errors, excluded
 
 
-def _one_file(path: str, input_dir: str) -> dict:
+def _skip_rec(path: str, input_dir: str, reason: str) -> dict:
+    """未处理文件的占位记录：不假装读过，保留清单位置。"""
+    rel = os.path.relpath(path, input_dir).replace(os.sep, "/")
+    name = os.path.basename(path)
+    stem, ext = os.path.splitext(name)
+    rec = {"path": path, "rel": rel, "name": name, "stem": stem, "ext": ext.lower(),
+           "size": None, "mtime": None, "sha256": None, "readable": False,
+           "unreadable_reason": None, "skipped": reason, "extractor": None,
+           "text": "", "title": None, "blocks": [],
+           "version_note": {"version": None, "supersedes": None, "evidence": None},
+           "truncated": False, "pages": 0, "pdf_truncated": False,
+           "pages_read": None, "pages_total": None}
+    try:
+        st = os.stat(path)
+        rec["size"], rec["mtime"] = st.st_size, st.st_mtime
+    except OSError:
+        pass
+    return rec
+
+
+def _one_file(path: str, input_dir: str, deadline=None) -> dict:
     rel = os.path.relpath(path, input_dir).replace(os.sep, "/")
     name = os.path.basename(path)
     stem, ext = os.path.splitext(name)
@@ -65,7 +88,8 @@ def _one_file(path: str, input_dir: str) -> dict:
         "size": None, "mtime": None, "sha256": None,
         "readable": False, "unreadable_reason": None, "extractor": None,
         "text": "", "title": None, "blocks": [], "version_note": {"version": None, "supersedes": None, "evidence": None},
-        "truncated": False, "pages": 0,
+        "truncated": False, "pages": 0, "skipped": None,
+        "pdf_truncated": False, "pages_read": None, "pages_total": None,
     }
     try:
         st = os.stat(path)
@@ -75,9 +99,13 @@ def _one_file(path: str, input_dir: str) -> dict:
         rec["unreadable_reason"] = "stat_failed:%s" % e.__class__.__name__
         return rec
 
+    if (rec["size"] or 0) > MAX_FILE_BYTES:
+        rec["skipped"] = "too_large"
+        rec["unreadable_reason"] = "too_large_over_8MB"
+        return rec
     try:
         with open(path, "rb") as fh:
-            data = fh.read()
+            data = fh.read(MAX_FILE_BYTES + 1)
     except PermissionError:
         rec["unreadable_reason"] = "permission_denied"
         return rec
@@ -102,21 +130,25 @@ def _one_file(path: str, input_dir: str) -> dict:
             return rec
     elif ext in PDF_EXT:
         # 三级降级：pdftotext -layout → pypdf → 内置极简提取器
-        got = pdf.extract_with_pdftotext(path)
+        got = pdf.extract_with_pdftotext(path, deadline)
         used = "pdftotext-layout"
         if got is None:
-            got = pdf.extract_with_pypdf(data)
+            got = pdf.extract_with_pypdf(data, deadline)
             used = "pypdf"
         if got is None:
-            got = pdf.extract(data)
+            got = pdf.extract(data, deadline)
             used = "builtin-pdf"
         if got is None:
             rec["unreadable_reason"] = "pdf_no_text_layer_or_unsupported"
             rec["extractor"] = "pdf:pdftotext|pypdf|builtin(all_failed)"
             return rec
-        text, pages = got
+        text = got["text"]
+        pages = got["pages"]
         rec["extractor"] = used
-        rec["pages"] = len(pages)
+        rec["pages"] = got.get("pages_read") or len(pages)
+        rec["pages_read"] = got.get("pages_read")
+        rec["pages_total"] = got.get("total_pages")
+        rec["pdf_truncated"] = bool(got.get("truncated"))
         _attach_pdf_pages(rec, text, pages)
         rec["readable"] = True
         _finish_text(rec, text)

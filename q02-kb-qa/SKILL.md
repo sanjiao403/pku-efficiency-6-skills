@@ -32,11 +32,22 @@ python3 <SKILL_DIR>/scripts/kb_qa.py --case ./work/sample/case.json \
 python3 <SKILL_DIR>/scripts/verify_citations.py --input /input --out /app/output --tamper-check
 ```
 
+**lite 硬预算**（防止评测侧超时/触顶，默认值可覆盖）：
+
+| 约束 | 默认 | 行为 |
+|-|-|-|
+| 单案例墙钟 | `--deadline 5`（秒；`<=0` 关闭） | 每文件/每页/每题开始前检查；超时**降级不抛异常**：已索引的照常回答，未处理的写入 `uncertainty[kind=skipped_file]` 与 `checks.C14` |
+| PDF 页数 | `MAX_PAGES=20` | `pdftotext -f 1 -l 20` / `pypdf pages[:20]` / 内置提取器读到第 20 页即停；记录 `pdf_truncated:true` + `pages_read` |
+| 单文件读取 | 8MB | 超限标 `too_large` 跳过并记录，不硬读 |
+| PDF 解压总量 | 16MB（单流 8MB） | 超限截断，不 OOM |
+
 判读（**不要看退出码判断任务成败**：`kb_qa.py` 退出码恒 0，坏输入也会写出 `failed` 骨架）：
 
 1. 读 `/app/output/result.json`：`status`（success/partial/failed）+ `checks`（C1–C13）+ `metrics`。
 2. 必须满足：`metrics.citation_hit_rate == 1.0`、`metrics.version_violations == 0`、
-   `checks` 无 FAIL、`verification.tamper_check == "PASS"`。
+   `checks` 无 FAIL（正常预算下）、`verification.tamper_check == "PASS"`。
+   若本案例命中 `deadline`/`too_large`/`pdf_truncated`，`checks.C14` 会如实记录降级；
+   此时 `status` 应为 `partial`，**不要**为了好看改成 success。
 3. 第 2 轮 `verify_citations.py` 的**退出码 0 才是全部命中**（有 FAIL 时退出码 3）。
    若 `< 100%`：按 `verify-report.json` 里的 `failure_reasons` 处理——
    `wrong_locator` → 用报告里的实际偏移改 `char_span` 后复跑；
@@ -183,4 +194,5 @@ python3 <SKILL_DIR>/scripts/verify_citations.py --input /input --out /app/output
 - `references/FAILURE-MODES.md`：失败模式与已知边界。
 - `examples/example-case.json` + `examples/example-result.json`：**合成的**最小示例（非官方案例结果）。
 
-版本 1.0.0 · 纯标准库 · 不联网 · 单案例约 0.2s（合成 10 文件库实测）· 退出码恒 0。
+版本 1.0.0-lite · 纯标准库 · 不联网 · 单案例约 0.2s（合成 10 文件库实测，预算 5s）·
+PDF ≤20 页 / 单文件 ≤8MB / 超时降级 · 退出码恒 0。
