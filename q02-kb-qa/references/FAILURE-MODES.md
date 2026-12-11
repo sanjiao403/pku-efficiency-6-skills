@@ -11,6 +11,7 @@
 | 没有 `output_contract` | 只写默认字段，`contract.covered` 为空 | `result.contract` | 手工按案例说明补字段 |
 | 契约字段无内置映射 | 兜底对象 + `contract.auto_filled`，**C10 FAIL** | `checks.C10` | 按案例说明人工回填 |
 | 没有问题清单 | 仍产出索引/版本/冲突，`status=partial`，`no_questions_found` | `uncertainty` | 在 `task.md` 用「? / ？」结尾提问 |
+| 问题文件被当成证据 | **本包自测真实踩到**：评测容器把 `case.json`/`task.md` 放在 `/input` 里，若不排除，问题文本会与自身匹配（覆盖率≈1.0），出现"引用问题本身来回答问题"的假答案（Q4 弃权题被硬答） | `result.result.coverage.excluded_question_files`、`index.json.excluded_files` | 已修：按绝对路径排除 case/task/questions 文件 |
 | 问题字段名很奇怪 | `case.py` 会试 `questions/qas/queries/tasks/items/probes` 与 `question/query/q/prompt/text` | `changelog[0]`、`summary` | 若仍为空，写 `questions.md` |
 
 ## 2. 文件与权限
@@ -71,6 +72,16 @@
 
 修复动作全部进 `verification.repair.actions`；修复后的命中率进 `metrics.citation_hit_rate`。
 若修复后仍不通过，`status=failed`，不会伪造成 `success`。
+
+## 6.1 复核器/修复器自身的坑（已修，留档）
+
+| 现象 | 原因 | 修复 |
+|-|-|-|
+| `relocate` 后复核仍 FAIL | 用归一化串下标当原文 `char_span`，空白折叠导致错位（实测 163→160） | `verify.find_normalized_span()` 建「归一化字符→原文下标」映射再回填；单测覆盖 relocate 与 drop_claim 两条路径 |
+| `quote_not_in_raw_bytes` 只在纯文本检查 | PDF 的 quote 无法用原始字节比对（压缩流） | 该情况只做抽取文本比对，报告里标 `skipped_non_text`，不冒充硬校验 |
+
+> 教训：**校验器本身也需要被校验**。所以本包除 100% 命中率外，还保留
+> `tamper_check`（改 1 字必失败）与 repair 单测，避免"恒真校验"。
 
 ## 7. 不适用 / 明确不做
 

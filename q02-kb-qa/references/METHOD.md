@@ -6,6 +6,7 @@
 
 ```
 扫描 /input
+  → 排除问题/任务文件（case.json / task.md / 问题清单）——它们不是证据
   → 每文件：大小/mtime/sha256/权限/抽取器/文本块（带 char_span）
   → 版本图：sha256 判重复；文件名/正文版本声明/mtime 建 supersedes 链
   → 块级索引（TF-IDF，中文 bigram + 英文词，标题/文件名加权，current 版本 ×1.08）

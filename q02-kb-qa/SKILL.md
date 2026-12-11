@@ -81,6 +81,11 @@ python3 <SKILL_DIR>/scripts/verify_citations.py --input /input --out /app/output
 路径自适应：默认按存在性选 `/input` + `/app/output`，不存在时回退到
 `$PWD/input` + `$PWD/app/output`。不要假设技能装在某个固定绝对路径。
 
+**问题文件不是证据**：`case.json`、`task.md`（以及被当作问题来源的 `questions.md/json`）会从证据索引里
+排除，记录在 `result.result.coverage.excluded_question_files` 与 `index.json.excluded_files`。
+否则问题文本会与自己匹配，出现"用问题回答问题"的假答案（本包自测时真实踩到并修掉，见
+`references/FAILURE-MODES.md`）。
+
 ## 3. 输出契约（写 `/app/output`）
 
 `result.json`（必需）+ `answers.jsonl` + `evidence-map.json` + `retrieval-log.jsonl` +

@@ -39,6 +39,7 @@
 | `duplicates` | list | 重复副本（`rel/duplicate_of/sha256/reason`） |
 | `conflicts` | list | 冲突（见 §6） |
 | `permissions` | list | 权限清单 |
+| `result.coverage.excluded_question_files` | list | 被排除的问题/任务文件（case.json、task.md、问题清单），**不当证据** |
 | `uncertainty` | obj | `{summary, items[], human_review[]}` |
 | `checks` | obj | `{passed,total,items[{code,title,ok,detail}]}`，C1–C13 |
 | `metrics` | obj | 见 §7 |
@@ -74,6 +75,9 @@
 `file_id, path, name, ext, size, mtime, sha256, readable, unreadable_reason, extractor, title,
 pages, blocks, text_chars, version_id, version_label, group_id, is_current, duplicate_of,
 version_note, truncated`
+
+`index.json` 另有 `excluded_files[]`（`rel + reason=question_or_task_file_not_evidence`）与
+`walk_errors[]`（目录不可读）。
 
 ## 5. `versions[]`（版本组）
 

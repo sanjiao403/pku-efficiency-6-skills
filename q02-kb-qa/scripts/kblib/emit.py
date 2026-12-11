@@ -243,7 +243,7 @@ def checks_block(case_parsed, questions_src, questions, index, answers, veri, ta
     return {"passed": passed, "total": len(items), "items": items}
 
 
-def uncertainty_block(records, vinfo, questions, contract, answers, warnings=None) -> dict:
+def uncertainty_block(records, vinfo, questions, contract, answers, warnings=None, excluded_files=None) -> dict:
     items = [{"kind": "input_warning", "reason": w} for w in (warnings or [])]
     human = []
     for r in records:
@@ -270,6 +270,9 @@ def uncertainty_block(records, vinfo, questions, contract, answers, warnings=Non
                           "files": [v["rel"] for v in g["versions"]]})
     for c in vinfo["conflicts"]:
         human.append({"kind": c["kind"], "conflict_id": c["conflict_id"], "reason": c["summary"]})
+    for ex in (excluded_files or []):
+        items.append({"kind": "excluded_question_file", "file": ex["rel"],
+                      "reason": "问题/任务文件不作为证据（避免用问题回答问题）"})
     if contract["auto_filled"]:
         items.append({"kind": "contract_auto_filled", "fields": contract["auto_filled"],
                       "reason": "这些契约字段无内置语义映射，已按描述兜底填充，建议人工校正"})

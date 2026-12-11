@@ -128,8 +128,21 @@ def run(args, log, t0: float) -> None:
     if not questions:
         warnings.append("未解析出问题清单：只产出资料索引/版本结构，未生成问答")
 
-    records, walk_errors = ingest_mod.scan(args.input)
-    log("[3/6] 扫描文件 %d 个；目录/权限问题 %d 条" % (len(records), len(walk_errors)))
+    # 问题文件（case.json / task.md / 问题清单）不是证据：从索引里排除，避免"用问题回答问题"
+    skip_paths = set()
+    if os.path.isfile(args.case):
+        skip_paths.add(args.case)
+    for nm in ("task.md", "TASK.md", "task.txt"):
+        fp = os.path.join(args.input, nm)
+        if os.path.isfile(fp):
+            skip_paths.add(fp)
+    if qsrc.startswith("file:"):
+        skip_paths.add(os.path.join(args.input, qsrc[5:]))
+    records, walk_errors, excluded = ingest_mod.scan(args.input, skip_paths)
+    log("[3/6] 扫描文件 %d 个；排除问题/任务文件 %d 个；目录/权限问题 %d 条"
+        % (len(records), len(excluded), len(walk_errors)))
+    for e in excluded:
+        log("      排除 %s（%s）" % (e["rel"], e["reason"]))
     docs_meta = version_mod.doc_meta_from_case(case)
     vinfo = version_mod.build(records, docs_meta)
     vinfo["conflicts"].extend(walk_errors and [{
@@ -164,7 +177,7 @@ def run(args, log, t0: float) -> None:
     em.write_jsonl("retrieval-log.jsonl", logs)
     em.write_json("index.json", {
         "case_id": cid, "input_dir": args.input,
-        "documents": docs, "walk_errors": walk_errors,
+        "documents": docs, "walk_errors": walk_errors, "excluded_files": excluded,
         "passages": len(index.passages),
     })
     em.write_json("versions.json", {
@@ -231,6 +244,7 @@ def run(args, log, t0: float) -> None:
                 "files": len(records),
                 "readable": metrics["files_readable"],
                 "extractors": metrics["extractors"],
+                "excluded_question_files": [e["rel"] for e in excluded],
             },
         },
         "answers": answers,
@@ -260,7 +274,8 @@ def run(args, log, t0: float) -> None:
                          "tamper_check": tamper.get("verdict")},
     }
     result["contract"] = emit_mod.fill_contract(result, fields)
-    result["uncertainty"] = emit_mod.uncertainty_block(records, vinfo, questions, result["contract"], answers, warnings)
+    result["uncertainty"] = emit_mod.uncertainty_block(records, vinfo, questions, result["contract"],
+                                                       answers, warnings, excluded)
     result["checks"] = emit_mod.checks_block(case_parsed, qsrc, questions, index, answers,
                                             veri, tamper, result["contract"], vinfo, records, repair)
     result["status"] = _status(answers, records, questions, veri)

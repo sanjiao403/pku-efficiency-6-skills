@@ -16,7 +16,35 @@ import json
 import os
 
 from .ingest import _decode_text, _one_file
-from .text import norm_key, sha256_bytes
+from .text import norm_key
+
+
+def find_normalized_span(text: str, quote: str) -> tuple[int, int] | None:
+    """在原文里按「空白归一化」查找 quote，返回**原始文本**的 [start,end)。
+
+    不能用归一化串里的下标直接当原始下标：空白折叠会让两者错位（本包自测抓到的 repair bug）。
+    这里建 归一化字符 → 原始下标 的映射，再回填。
+    """
+    q = norm_key(quote)
+    if not q:
+        return None
+    chars: list[str] = []
+    idx: list[int] = []
+    for i, ch in enumerate(text):
+        if ch.isspace() or ch == "\u3000":
+            if chars and chars[-1] == " ":
+                continue
+            chars.append(" ")
+            idx.append(i)
+        else:
+            for c in ch.lower():
+                chars.append(c)
+                idx.append(i)
+    hay = "".join(chars)
+    p = hay.find(q)
+    if p < 0:
+        return None
+    return idx[p], idx[p + len(q) - 1] + 1
 
 
 def verify(input_dir: str, answers: list[dict], evidence_map: dict | None = None) -> dict:
@@ -83,9 +111,10 @@ def _check_one(input_dir: str, qid, claim: dict, cit: dict, cache: dict) -> dict
     if norm_key(at_span) == norm_key(quote):
         status, detail = "ok", "span 内文本与 quote 完全一致（空白归一化）"
     elif norm_key(quote) in norm_key(text):
-        pos = norm_key(text).find(norm_key(quote))
+        span2 = find_normalized_span(text, quote)
+        pos = span2[0] if span2 else -1
         return dict(base, status="wrong_locator",
-                    detail="quote 能在全文找到，但不在给定 char_span（归一化后偏移 %d）" % pos)
+                    detail="quote 能在全文找到，但不在给定 char_span（原文偏移 %d）" % pos)
     else:
         return dict(base, status="quote_not_found",
                     detail="quote 在抽取文本中不存在（疑似改写或伪造）")
@@ -190,13 +219,14 @@ def repair(input_dir: str, answers: list[dict]) -> tuple[list[dict], list[dict]]
                 cache[f["file"]] = rec
             text = rec.get("text") or ""
             quote = cit.get("quote") or ""
-            pos = norm_key(text).find(norm_key(quote))
-            if pos >= 0:
-                cit["locator"]["char_span"] = [pos, pos + len(norm_key(quote))]
-                cit["locator"]["line"] = text.count("\n", 0, pos) + 1
+            span = find_normalized_span(text, quote)
+            if span:
+                cit["locator"]["char_span"] = [span[0], span[1]]
+                cit["locator"]["line"] = text.count("\n", 0, span[0]) + 1
                 actions.append({"action": "relocate", "qid": f["qid"], "claim_id": f["claim_id"],
                                 "file": f["file"], "status_before": f["status"],
-                                "detail": "quote 在原文可找到，char_span 改为实际偏移 %d" % pos})
+                                "detail": "quote 在原文可找到，char_span 改为实际偏移 [%d,%d]"
+                                          % (span[0], span[1])})
                 continue
         drop.add(key)
         actions.append({"action": "drop_claim", "qid": f["qid"], "claim_id": f["claim_id"],

@@ -26,11 +26,15 @@ MAX_TEXT = 3 * 1024 * 1024          # 单文件抽文本上限（字符）
 MAX_BLOCK = 1600                    # 单块最大字符，超过再切
 
 
-def scan(input_dir: str) -> tuple[list[dict], list[dict]]:
+def scan(input_dir: str, skip_paths: set[str] | None = None) -> tuple[list[dict], list[dict], list[dict]]:
+    """扫描知识库。skip_paths 里的文件（case.json / task.md / 问题清单）**不是证据**，不建索引：
+    否则问题文本会与自己匹配，出现"用问题回答问题"的假答案。"""
     recs: list[dict] = []
     walk_errors: list[dict] = []
+    excluded: list[dict] = []
+    skip = {os.path.realpath(p) for p in (skip_paths or set())}
     if not os.path.isdir(input_dir):
-        return recs, [{"path": input_dir, "reason": "input_dir_missing"}]
+        return recs, [{"path": input_dir, "reason": "input_dir_missing"}], excluded
     for root, dirs, files in os.walk(input_dir):
         dirs.sort()
         # 无权限目录：os.walk 默认静默跳过，这里显式探测
@@ -42,9 +46,13 @@ def scan(input_dir: str) -> tuple[list[dict], list[dict]]:
             if fn in SKIP_NAMES:
                 continue
             p = os.path.join(root, fn)
+            if os.path.realpath(p) in skip:
+                excluded.append({"rel": os.path.relpath(p, input_dir).replace(os.sep, "/"),
+                                 "reason": "question_or_task_file_not_evidence"})
+                continue
             rec = _one_file(p, input_dir)
             recs.append(rec)
-    return recs, walk_errors
+    return recs, walk_errors, excluded
 
 
 def _one_file(path: str, input_dir: str) -> dict:
