@@ -1,0 +1,82 @@
+# 失败模式与边界（FAILURE-MODES）
+
+按「现象 → 本 Skill 的行为 → 复核时怎么看 → 建议处置」记录。原则：**不把未完成写成完成**。
+
+## 1. 输入与解析
+
+| 现象 | 行为 | 在哪看 | 建议处置 |
+|-|-|-|-|
+| `case.json` 缺失 | 目录名兜底 `case_id`，`status=partial`，`uncertainty.items[kind=input_warning]` | `result.uncertainty` | 确认输入挂载路径 |
+| `case.json` 非 JSON | 逐行尝试 JSONL，失败则空 case 继续扫目录；`input_warning` | `uncertainty` + `run.log` | 检查文件是否被截断 |
+| 没有 `output_contract` | 只写默认字段，`contract.covered` 为空 | `result.contract` | 手工按案例说明补字段 |
+| 契约字段无内置映射 | 兜底对象 + `contract.auto_filled`，**C10 FAIL** | `checks.C10` | 按案例说明人工回填 |
+| 没有问题清单 | 仍产出索引/版本/冲突，`status=partial`，`no_questions_found` | `uncertainty` | 在 `task.md` 用「? / ？」结尾提问 |
+| 问题字段名很奇怪 | `case.py` 会试 `questions/qas/queries/tasks/items/probes` 与 `question/query/q/prompt/text` | `changelog[0]`、`summary` | 若仍为空，写 `questions.md` |
+
+## 2. 文件与权限
+
+| 现象 | 行为 | 在哪看 |
+|-|-|-|
+| 文件 `chmod 000` | `unreadable_reason=permission_denied`，不进索引、不算已回答 | `permissions.json`、`uncertainty`、`metrics.files_unreadable` |
+| 目录不可读 | `walk_errors` + `conflicts[kind=directory_permission_denied]` | `index.json.walk_errors` |
+| 空文件 | `empty_file`，可读但 0 块 | `documents[]` |
+| 二进制/编码异常 | `binary_like` / `decode_failed`，不硬解 | `documents[].unreadable_reason` |
+| >3MB 文本 | 只索引前 3MB，`truncated=true` | `uncertainty[kind=truncated_file]` |
+
+## 3. PDF
+
+| 现象 | 行为 |
+|-|-|
+| 环境有 `pdftotext` | 优先用它（`-layout`），页码按 `\f` 精确切分 |
+| 环境有 `pypdf` | 次选，逐页 `extract_text()` |
+| 都没有 | 内置提取器（zlib + Tj/TJ + 十六进制串），能读简单文本 PDF |
+| 扫描件/无文本层 | 三级全失败 → `pdf_no_text_layer_or_unsupported`，`unreadable` |
+| 中文嵌入字体（CID） | 可能乱码（无 ToUnicode 解析），已在 `uncertainty[kind=pdf_extraction]` 声明 |
+| 加密 PDF | 解析失败 → 标 `unreadable`，不猜内容 |
+
+**已知风险**：内置提取器的页码是「内容流顺序」，不等于物理页号；对多页 PDF 建议以 `char_span`
+为准复核（`verify_citations.py` 就是这么做的）。
+
+## 4. 版本
+
+| 现象 | 行为 | 风险 |
+|-|-|-|
+| 文件名无版本标记，仅正文有「版本：2」 | 按正文声明排序；组键仍靠文件名基名或 case 元数据 | 若文件名完全不同，可能分成两组 |
+| 版本声明与 mtime 矛盾 | `conflicts[kind=version_order_mismatch]`，按声明排序 | 声明本身可能错，需人工确认 |
+| 只有旧版本覆盖问题 | 强制 `version_note=superseded_only` + 答案首句提示 | 若旧版本实际仍有效，会显得保守 |
+| 同名不同内容 | `same_name_different_content`，两者保留 | 不自动合并，可能重复召回 |
+| 重复副本（sha 相同） | `duplicate_of`，不进检索 | 清单里仍可见 |
+
+## 5. 检索与作答
+
+| 现象 | 行为 | 复核 |
+|-|-|-|
+| 问题用词与原文差异大 | 同义词扩展（权重 0.55）仍可能漏；覆盖率低 → 弃权 | `retrieval-log` 的 `missing_terms` |
+| 中文跨词 bigram 噪声 | 功能字过滤后仍可能留「品冻」类噪声，影响 anchor 选择 | `retrieval-log` 的 `query_terms` |
+| 问题含多个子问题 | 每题只作一次检索，可能只覆盖其中一问 | 拆成多条问题更稳 |
+| 答案需要跨文件推断 | 不做推断，只并列多文件原文；`status` 多为 `answered` 但答案偏"资料汇编" | 逐条 citation 核对 |
+| 表格型数值 | CSV 按文本块检索，能命中行但定位到整行/整段 | `locator.paragraph/line` |
+| 知识库确实没有 | `abstained` + `missing_evidence.missing_terms/what_would_help` | C7 检查 |
+
+## 6. 引用复核
+
+| `failure_reasons` | 含义 | 自动修复动作 |
+|-|-|-|
+| `wrong_locator` | quote 在全文可找到，但不在给定 `char_span` | `relocate`：改 `char_span` 与 `line` 后复跑 |
+| `quote_not_found` | quote 在抽取文本中不存在（改写/伪造/文件变了） | `drop_claim`；若无 claim → `downgrade_to_abstain` |
+| `sha_mismatch` | 记录的 sha256 与磁盘不一致（文件被替换） | `drop_claim` 并在 `repair.actions` 记录 |
+| `locator_out_of_range` | `char_span` 超出文本长度 | 先按 `drop_claim` 处理（不强行外推） |
+| `unreadable` / `file_missing` | 文件不可读/已删除 | `drop_claim` |
+| `quote_not_in_raw_bytes` | 结构化检查通过但原文字节里找不到（抽取器错位） | `drop_claim`（宁可弃权） |
+
+修复动作全部进 `verification.repair.actions`；修复后的命中率进 `metrics.citation_hit_rate`。
+若修复后仍不通过，`status=failed`，不会伪造成 `success`。
+
+## 7. 不适用 / 明确不做
+
+- ❌ 不联网、不调用外部检索 API、不抓取未授权全文。
+- ❌ 不生成没有原文出处的转述、推断或数值计算（如「约等于」「平均后约为」）。
+- ❌ 不修改 `/input` 下的任何文件（不重命名、不移动、不改权限）。
+- ❌ 不做文件归档/去重落库（那是资料库管理类技能）。
+- ❌ 不解析扫描件图像（无 OCR）；不解析加密 PDF。
+- ❌ 不在包里写死本机绝对路径、账号、API Key。

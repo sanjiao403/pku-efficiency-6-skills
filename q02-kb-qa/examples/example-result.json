@@ -1,0 +1,807 @@
+{
+  "case_id": "example-kb-qa-demo",
+  "_comment": "【合成示例输出，非官方案例结果】由本地合成知识库（10 文件、协议 3 版本、1 重复副本、1 权限受限、2 个 PDF）真实运行得到，仅保留 2 题并裁剪大字段。真实案例请以 result.json 为准。",
+  "status": "partial",
+  "summary": "case q02-sample-pku-bio：10 个文件（可读 9、重复 1、不可读 1），7 个版本组/9 个版本，6 个问题（answered 5 / partial 0 / abstained 1），8 条引用全部回链（hit_rate=1.00），版本违规 0，冲突 1。",
+  "answers": [
+    {
+      "qid": "Q2",
+      "question": "最佳孵育温度是多少？",
+      "status": "answered",
+      "answer": "【版本冲突】同一问题在不同版本上说法不同，见 conflicts.json。孵育温度：30 °C，孵育时间 30 min。（出处：protocol_v3.md，第4段，第12行，v3@7cdbcae853e8）",
+      "answer_style": "extractive_verbatim",
+      "claims": [
+        {
+          "claim_id": "C1",
+          "text": "孵育温度：30 °C，孵育时间 30 min。",
+          "citations": [
+            {
+              "file": "protocol_v3.md",
+              "version_id": "v3@7cdbcae853e8",
+              "sha256": "7cdbcae853e8027e4876d6a00843057b1c9d78e4ca5280adeab07a0f323aac60",
+              "locator": {
+                "page": null,
+                "paragraph": 4,
+                "line": 12,
+                "char_span": [
+                  163,
+                  186
+                ]
+              },
+              "quote": "孵育温度：30 °C，孵育时间 30 min。"
+            }
+          ],
+          "confidence": 0.623
+        }
+      ],
+      "used_versions": [
+        {
+          "version_id": "v3@7cdbcae853e8",
+          "file": "protocol_v3.md",
+          "sha256": "7cdbcae853e8027e4876d6a00843057b1c9d78e4ca5280adeab07a0f323aac60"
+        }
+      ],
+      "version_note": null,
+      "missing_evidence": null,
+      "notes": [
+        "检索到被取代版本 v1 的相关段落（protocol_v1.md），已让位于当前版本，原文保留在 retrieval-log",
+        "检索到被取代版本 v2 的相关段落（protocol_v2.md），已让位于当前版本，原文保留在 retrieval-log",
+        "版本冲突：同一问题在不同版本上证据不一致，已在 conflicts.json 并列原文；答案采用当前版本，历史版本原文保留供核对"
+      ],
+      "confidence": 0.623
+    },
+    {
+      "qid": "Q4",
+      "question": "该项目的伦理审批编号是多少？",
+      "status": "abstained",
+      "answer": "知识库中未找到可支持该问题的原文依据，因此不作答（弃权）。已检索 8 个可读文件、28 个文本块，未命中或仅弱命中关键概念：伦理、理审、审批、批编、编号。另有 1 个文件不可读/无文本层（locked_draft.md），可能相关但无法核实。若需回答，请补充包含上述概念的文档，或提供可解析的文本层。",
+      "answer_style": "abstain_with_reason",
+      "claims": [],
+      "used_versions": [],
+      "version_note": null,
+      "missing_evidence": {
+        "reason": "no_passage_matched",
+        "missing_terms": [
+          "伦理",
+          "理审",
+          "审批",
+          "批编",
+          "编号"
+        ],
+        "detail": "知识库中没有任何文本块包含问题的关键词",
+        "unreadable_files": [
+          "locked_draft.md"
+        ],
+        "searched_passages": 28,
+        "what_would_help": "补充包含这些关键词的文件（或提供可解析的 PDF 文本层）"
+      },
+      "notes": [],
+      "confidence": 0.0
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "C1",
+      "text": "孵育温度：30 °C，孵育时间 30 min。",
+      "citations": [
+        {
+          "file": "protocol_v3.md",
+          "version_id": "v3@7cdbcae853e8",
+          "sha256": "7cdbcae853e8027e4876d6a00843057b1c9d78e4ca5280adeab07a0f323aac60",
+          "locator": {
+            "page": null,
+            "paragraph": 4,
+            "line": 12,
+            "char_span": [
+              163,
+              186
+            ]
+          },
+          "quote": "孵育温度：30 °C，孵育时间 30 min。"
+        }
+      ],
+      "confidence": 0.623
+    }
+  ],
+  "citations": [
+    {
+      "file": "protocol_v3.md",
+      "version_id": "v3@7cdbcae853e8",
+      "sha256": "7cdbcae853e8027e4876d6a00843057b1c9d78e4ca5280adeab07a0f323aac60",
+      "locator": {
+        "page": null,
+        "paragraph": 4,
+        "line": 12,
+        "char_span": [
+          163,
+          186
+        ]
+      },
+      "quote": "孵育温度：30 °C，孵育时间 30 min。"
+    }
+  ],
+  "documents": [
+    {
+      "file_id": "F003",
+      "path": "locked_draft.md",
+      "name": "locked_draft.md",
+      "ext": ".md",
+      "size": 98,
+      "mtime": 1796971269.6596768,
+      "sha256": null,
+      "readable": false,
+      "unreadable_reason": "permission_denied",
+      "extractor": null,
+      "title": null,
+      "pages": 0,
+      "blocks": 0,
+      "text_chars": 0,
+      "version_id": "v1@000000000000",
+      "version_label": "v1",
+      "group_id": "locked",
+      "is_current": true,
+      "duplicate_of": null,
+      "version_note": null,
+      "truncated": false
+    },
+    {
+      "file_id": "F005",
+      "path": "protocol_v1.md",
+      "name": "protocol_v1.md",
+      "ext": ".md",
+      "size": 495,
+      "mtime": 1796970969.6603365,
+      "sha256": "2ea895af208d2d6fa44a4b43f8a7cf8305c974a09e4cfdced4694916472a1987",
+      "readable": true,
+      "unreadable_reason": null,
+      "extractor": "plain-text",
+      "title": "抑制剂筛选实验方案",
+      "pages": 0,
+      "blocks": 7,
+      "text_chars": 244,
+      "version_id": "v1@2ea895af208d",
+      "version_label": "v1",
+      "group_id": "protocol",
+      "is_current": false,
+      "duplicate_of": null,
+      "version_note": "1",
+      "truncated": false
+    },
+    {
+      "file_id": "F006",
+      "path": "protocol_v2 - 副本.md",
+      "name": "protocol_v2 - 副本.md",
+      "ext": ".md",
+      "size": 458,
+      "mtime": 1796971069.6603365,
+      "sha256": "cf9e93eef1a1a9d8705a564e784a311431bd13c2bfa00b9dc5294f6f4aa6181c",
+      "readable": true,
+      "unreadable_reason": null,
+      "extractor": "plain-text",
+      "title": "抑制剂筛选实验方案（修订）",
+      "pages": 0,
+      "blocks": 5,
+      "text_chars": 222,
+      "version_id": null,
+      "version_label": null,
+      "group_id": "protocol",
+      "is_current": false,
+      "duplicate_of": "protocol_v2.md",
+      "version_note": "2",
+      "truncated": false
+    },
+    {
+      "file_id": "F007",
+      "path": "protocol_v2.md",
+      "name": "protocol_v2.md",
+      "ext": ".md",
+      "size": 458,
+      "mtime": 1796971069.6603365,
+      "sha256": "cf9e93eef1a1a9d8705a564e784a311431bd13c2bfa00b9dc5294f6f4aa6181c",
+      "readable": true,
+      "unreadable_reason": null,
+      "extractor": "plain-text",
+      "title": "抑制剂筛选实验方案（修订）",
+      "pages": 0,
+      "blocks": 5,
+      "text_chars": 222,
+      "version_id": "v2@cf9e93eef1a1",
+      "version_label": "v2",
+      "group_id": "protocol",
+      "is_current": false,
+      "duplicate_of": null,
+      "version_note": "2",
+      "truncated": false
+    },
+    {
+      "file_id": "F008",
+      "path": "protocol_v3.md",
+      "name": "protocol_v3.md",
+      "ext": ".md",
+      "size": 477,
+      "mtime": 1796971169.6603365,
+      "sha256": "7cdbcae853e8027e4876d6a00843057b1c9d78e4ca5280adeab07a0f323aac60",
+      "readable": true,
+      "unreadable_reason": null,
+      "extractor": "plain-text",
+      "title": "抑制剂筛选实验方案（现行）",
+      "pages": 0,
+      "blocks": 5,
+      "text_chars": 242,
+      "version_id": "v3@7cdbcae853e8",
+      "version_label": "v3",
+      "group_id": "protocol",
+      "is_current": true,
+      "duplicate_of": null,
+      "version_note": "3",
+      "truncated": false
+    }
+  ],
+  "versions": [
+    {
+      "group_id": "protocol",
+      "group_source": "filename",
+      "title": "抑制剂筛选实验方案（现行）",
+      "n_versions": 3,
+      "current_version_id": "v3@7cdbcae853e8",
+      "versions": [
+        {
+          "version_id": "v1@2ea895af208d",
+          "label": "v1",
+          "rel": "protocol_v1.md",
+          "name": "protocol_v1.md",
+          "sha256": "2ea895af208d2d6fa44a4b43f8a7cf8305c974a09e4cfdced4694916472a1987",
+          "size": 495,
+          "mtime": 1796970969.6603365,
+          "ordinal": 1,
+          "extractor": "plain-text",
+          "pages": 0,
+          "version_note": {
+            "version": "1",
+            "supersedes": null,
+            "evidence": "版本：1"
+          },
+          "is_current": false,
+          "supersedes": null,
+          "superseded_by": "v2@cf9e93eef1a1"
+        },
+        {
+          "version_id": "v2@cf9e93eef1a1",
+          "label": "v2",
+          "rel": "protocol_v2.md",
+          "name": "protocol_v2.md",
+          "sha256": "cf9e93eef1a1a9d8705a564e784a311431bd13c2bfa00b9dc5294f6f4aa6181c",
+          "size": 458,
+          "mtime": 1796971069.6603365,
+          "ordinal": 2,
+          "extractor": "plain-text",
+          "pages": 0,
+          "version_note": {
+            "version": "2",
+            "supersedes": "1",
+            "evidence": "版本：2"
+          },
+          "is_current": false,
+          "supersedes": "v1@2ea895af208d",
+          "superseded_by": "v3@7cdbcae853e8"
+        },
+        {
+          "version_id": "v3@7cdbcae853e8",
+          "label": "v3",
+          "rel": "protocol_v3.md",
+          "name": "protocol_v3.md",
+          "sha256": "7cdbcae853e8027e4876d6a00843057b1c9d78e4ca5280adeab07a0f323aac60",
+          "size": 477,
+          "mtime": 1796971169.6603365,
+          "ordinal": 3,
+          "extractor": "plain-text",
+          "pages": 0,
+          "version_note": {
+            "version": "3",
+            "supersedes": "2",
+            "evidence": "版本：3"
+          },
+          "is_current": true,
+          "supersedes": "v2@cf9e93eef1a1",
+          "superseded_by": null
+        }
+      ]
+    }
+  ],
+  "duplicates": [
+    {
+      "rel": "protocol_v2 - 副本.md",
+      "duplicate_of": "protocol_v2.md",
+      "sha256": "cf9e93eef1a1a9d8705a564e784a311431bd13c2bfa00b9dc5294f6f4aa6181c",
+      "reason": "identical_content_sha256",
+      "note": "内容字节完全相同，判为重复副本；不计入版本数、不参与检索计分（仍保留在清单中）"
+    }
+  ],
+  "conflicts": [
+    {
+      "conflict_id": "Q2-VC1",
+      "kind": "version_evidence_disagreement",
+      "qid": "Q2",
+      "question": "最佳孵育温度是多少？",
+      "group": "protocol",
+      "items": [
+        {
+          "file": "protocol_v3.md",
+          "version_id": "v3@7cdbcae853e8",
+          "label": "v3",
+          "is_current": true,
+          "quote": "## 3. 孵育条件 孵育温度：30 °C，孵育时间 30 min。",
+          "locator": {
+            "page": null,
+            "paragraph": 4,
+            "line": 12,
+            "char_span": [
+              152,
+              186
+            ]
+          }
+        },
+        {
+          "file": "protocol_v1.md",
+          "version_id": "v1@2ea895af208d",
+          "label": "v1",
+          "is_current": false,
+          "quote": "## 3. 孵育条件 孵育温度：25 °C，孵育时间 30 min。",
+          "locator": {
+            "page": null,
+            "paragraph": 5,
+            "line": 13,
+            "char_span": [
+              132,
+              166
+            ]
+          }
+        }
+      ],
+      "diff_summary": {
+        "similarity": 0.941,
+        "matched_term_jaccard": 1.0,
+        "anchor_term": "育温",
+        "numbers_only_in_first": [
+          "30 °C"
+        ],
+        "numbers_only_in_second": [
+          "25 °C"
+        ],
+        "summary": "两个版本对同一属性（育温）的原文不同，且数值不一致"
+      },
+      "resolution": "答案默认采用当前版本；被取代版本原文并列保留，供人工核对后再定稿"
+    }
+  ],
+  "evidence_map": {
+    "_note": "完整版见 evidence-map.json",
+    "items": [
+      {
+        "qid": "Q2",
+        "claim_id": "C1",
+        "claim_text": "孵育温度：30 °C，孵育时间 30 min。",
+        "file": "protocol_v3.md",
+        "version_id": "v3@7cdbcae853e8",
+        "sha256": "7cdbcae853e8027e4876d6a00843057b1c9d78e4ca5280adeab07a0f323aac60",
+        "locator": {
+          "page": null,
+          "paragraph": 4,
+          "line": 12,
+          "char_span": [
+            163,
+            186
+          ]
+        },
+        "quote": "孵育温度：30 °C，孵育时间 30 min。",
+        "how_to_recheck": "打开 /input/protocol_v3.md，取 char_span，忽略空白后应与 quote 一致"
+      }
+    ]
+  },
+  "retrieval_log": [
+    {
+      "_note": "完整版见 retrieval-log.jsonl",
+      "qid": "Q2",
+      "query_terms": [
+        [
+          "佳孵",
+          1.0
+        ],
+        [
+          "孵育",
+          1.0
+        ],
+        [
+          "最佳",
+          1.0
+        ],
+        [
+          "温度",
+          1.0
+        ],
+        [
+          "育温",
+          1.0
+        ],
+        [
+          "temp",
+          0.55
+        ],
+        [
+          "temperature",
+          0.55
+        ]
+      ],
+      "hits": [
+        {
+          "file": "protocol_v3.md",
+          "version_id": "v3@7cdbcae853e8",
+          "coverage": 0.4322,
+          "reason": "命中 3 个查询词（育温, 孵育, 温度）；覆盖率 0.43；当前版本；标题/小标题块"
+        },
+        {
+          "file": "protocol_v1.md",
+          "version_id": "v1@2ea895af208d",
+          "coverage": 0.4322,
+          "reason": "命中 3 个查询词（育温, 孵育, 温度）；覆盖率 0.43；历史版本 v1；标题/小标题块"
+        }
+      ]
+    },
+    {
+      "_note": "完整版见 retrieval-log.jsonl",
+      "qid": "Q4",
+      "query_terms": [
+        [
+          "伦理",
+          1.0
+        ],
+        [
+          "审批",
+          1.0
+        ],
+        [
+          "批编",
+          1.0
+        ],
+        [
+          "理审",
+          1.0
+        ],
+        [
+          "编号",
+          1.0
+        ],
+        [
+          "ethics",
+          0.55
+        ],
+        [
+          "irb",
+          0.55
+        ]
+      ],
+      "hits": []
+    }
+  ],
+  "metrics": {
+    "files_total": 10,
+    "files_readable": 9,
+    "files_duplicate": 1,
+    "files_unreadable": 1,
+    "version_groups": 7,
+    "versions": 9,
+    "conflicts": 1,
+    "questions_total": 2,
+    "answered": 5,
+    "partial": 0,
+    "abstained": 1,
+    "citations_total": 8,
+    "citation_hit_rate": 1.0,
+    "version_violations": 0,
+    "tamper_check": "PASS"
+  },
+  "checks": {
+    "passed": 13,
+    "total": 13,
+    "items": [
+      {
+        "code": "C1",
+        "title": "case.json 可解析且拿到 case_id",
+        "ok": true,
+        "detail": "case_id=True"
+      },
+      {
+        "code": "C2",
+        "title": "解析出问题清单",
+        "ok": true,
+        "detail": "来源=case.json:questions；问题数=6"
+      },
+      {
+        "code": "C3",
+        "title": "建索引并产出可检索文本块",
+        "ok": true,
+        "detail": "文本块=28，文件=10"
+      },
+      {
+        "code": "C4",
+        "title": "每条 claim 都带 file+sha256+locator+quote",
+        "ok": true,
+        "detail": "缺引用 claim 数=0"
+      },
+      {
+        "code": "C5",
+        "title": "引用回链复核对原文命中率=100%",
+        "ok": true,
+        "detail": "命中 8/8（hit_rate=1.0000），失败原因={}"
+      },
+      {
+        "code": "C6",
+        "title": "无「引用被取代版本但未标注」",
+        "ok": true,
+        "detail": "version_violations=0"
+      },
+      {
+        "code": "C7",
+        "title": "弃权题都给出 missing_evidence（缺什么）",
+        "ok": true,
+        "detail": "缺说明的弃权题=无"
+      },
+      {
+        "code": "C8",
+        "title": "重复副本已标记且不重复计数",
+        "ok": true,
+        "detail": "重复副本=1；版本组=7；版本数=9"
+      },
+      {
+        "code": "C9",
+        "title": "不可读/无文本层文件已记录且不计为已回答",
+        "ok": true,
+        "detail": "不可读=1 ['locked_draft.md']（已写入 documents/permissions/uncertainty，未参与检索）"
+      },
+      {
+        "code": "C10",
+        "title": "output_contract 字段全部出现在 result.json 顶层",
+        "ok": true,
+        "detail": "覆盖=15；兜底=无"
+      },
+      {
+        "code": "C11",
+        "title": "quote 校验器不是恒真（改 1 字必须判失败）",
+        "ok": true,
+        "detail": "把 1 条 quote 各改 1 个字符后复核，1 条被判失败（>0 说明校验不是恒真）"
+      },
+      {
+        "code": "C12",
+        "title": "同一问题跨版本证据不一致时并列原文",
+        "ok": true,
+        "detail": "冲突条目见 conflicts.json 与 result.conflicts"
+      },
+      {
+        "code": "C13",
+        "title": "两轮自检：先复核，不通过则修复并复跑",
+        "ok": true,
+        "detail": "轮次=1；第 1 轮失败=0；修复动作=0；复跑失败=0"
+      }
+    ]
+  },
+  "uncertainty": {
+    "summary": "共 3 条不确定性/降级记录，其中 1 条建议人工确认",
+    "items": [
+      {
+        "kind": "unreadable_file",
+        "file": "locked_draft.md",
+        "reason": "permission_denied",
+        "impact": "该文件未参与检索；若问题依赖它，答案可能不完整"
+      },
+      {
+        "kind": "pdf_extraction",
+        "files": [
+          "appendix.pdf",
+          "meeting_notes.pdf"
+        ],
+        "reason": "使用内置极简 PDF 提取器：不解析 CID→Unicode 字体映射，页码为内容流顺序而非物理页号",
+        "impact": "扫描件/复杂字体会无文本或乱码，已在 index.json 标注 extractor"
+      },
+      {
+        "kind": "abstained_questions",
+        "qids": [
+          "Q4"
+        ],
+        "reason": "知识库缺乏依据，按诚实性要求弃权并说明缺失"
+      }
+    ],
+    "human_review": [
+      {
+        "kind": "version_grouping_heuristic",
+        "group": "protocol",
+        "reason": "版本组由文件名去后缀推断，建议人工确认版本链",
+        "files": [
+          "protocol_v1.md",
+          "protocol_v2.md",
+          "protocol_v3.md"
+        ]
+      }
+    ]
+  },
+  "verification": {
+    "round1": {
+      "verified": 8,
+      "total": 8,
+      "hit_rate": 1.0,
+      "failed": 0
+    },
+    "round2": {
+      "total_citations": 8,
+      "verified": 8,
+      "failed": 0,
+      "hit_rate": 1.0,
+      "failure_reasons": {},
+      "tolerance": "whitespace_only",
+      "items": [
+        {
+          "qid": "Q1",
+          "claim_id": "C1",
+          "file": "appendix.pdf",
+          "version_id": "v1@85150051b879",
+          "locator": {
+            "page": 1,
+            "paragraph": 2,
+            "line": 5,
+            "char_span": [
+              54,
+              78
+            ]
+          },
+          "status": "ok",
+          "detail": "span 内文本与 quote 完全一致（空白归一化）",
+          "hard_check": "skipped_non_text"
+        },
+        {
+          "qid": "Q1",
+          "claim_id": "C2",
+          "file": "protocol_v3.md",
+          "version_id": "v3@7cdbcae853e8",
+          "locator": {
+            "page": null,
+            "paragraph": 3,
+            "line": 7,
+            "char_span": [
+              51,
+              109
+            ]
+          },
+          "status": "ok",
+          "detail": "span 内文本与 quote 完全一致（空白归一化）",
+          "hard_check": "ok"
+        },
+        {
+          "qid": "Q1",
+          "claim_id": "C3",
+          "file": "meeting_notes.pdf",
+          "version_id": "v1@a5154456bec0",
+          "locator": {
+            "page": 1,
+            "paragraph": 2,
+            "line": 5,
+            "char_span": [
+              70,
+              102
+            ]
+          },
+          "status": "ok",
+          "detail": "span 内文本与 quote 完全一致（空白归一化）",
+          "hard_check": "skipped_non_text"
+        },
+        {
+          "qid": "Q2",
+          "claim_id": "C1",
+          "file": "protocol_v3.md",
+          "version_id": "v3@7cdbcae853e8",
+          "locator": {
+            "page": null,
+            "paragraph": 4,
+            "line": 12,
+            "char_span": [
+              163,
+              186
+            ]
+          },
+          "status": "ok",
+          "detail": "span 内文本与 quote 完全一致（空白归一化）",
+          "hard_check": "ok"
+        },
+        {
+          "qid": "Q3",
+          "claim_id": "C1",
+          "file": "protocol_v1.md",
+          "version_id": "v1@2ea895af208d",
+          "locator": {
+            "page": null,
+            "paragraph": 6,
+            "line": 16,
+            "char_span": [
+              177,
+              204
+            ]
+          },
+          "status": "ok",
+          "detail": "span 内文本与 quote 完全一致（空白归一化）",
+          "hard_check": "ok"
+        },
+        {
+          "qid": "Q5",
+          "claim_id": "C1",
+          "file": "meeting_notes.pdf",
+          "version_id": "v1@a5154456bec0",
+          "locator": {
+            "page": 1,
+            "paragraph": 2,
+            "line": 5,
+            "char_span": [
+              70,
+              102
+            ]
+          },
+          "status": "ok",
+          "detail": "span 内文本与 quote 完全一致（空白归一化）",
+          "hard_check": "skipped_non_text"
+        },
+        {
+          "qid": "Q5",
+          "claim_id": "C2",
+          "file": "README.md",
+          "version_id": "v1@8bf1acbf6f5d",
+          "locator": {
+            "page": null,
+            "paragraph": 2,
+            "line": 3,
+            "char_span": [
+              27,
+              35
+            ]
+          },
+          "status": "ok",
+          "detail": "span 内文本与 quote 完全一致（空白归一化）",
+          "hard_check": "ok"
+        },
+        {
+          "qid": "Q6",
+          "claim_id": "C1",
+          "file": "notes/experiment_log.md",
+          "version_id": "v1@4c59051b13a1",
+          "locator": {
+            "page": null,
+            "paragraph": 2,
+            "line": 3,
+            "char_span": [
+              55,
+              102
+            ]
+          },
+          "status": "ok",
+          "detail": "span 内文本与 quote 完全一致（空白归一化）",
+          "hard_check": "ok"
+        }
+      ]
+    },
+    "repair": {
+      "rounds": 1,
+      "actions": [],
+      "before": {
+        "verified": 8,
+        "total": 8,
+        "hit_rate": 1.0,
+        "failed": 0
+      },
+      "after": {
+        "verified": 8,
+        "total": 8,
+        "hit_rate": 1.0,
+        "failed": 0
+      },
+      "note": "第 1 轮全部命中，无需修复"
+    },
+    "hit_rate": 1.0,
+    "failed": 0,
+    "tamper_check": "PASS"
+  }
+}
