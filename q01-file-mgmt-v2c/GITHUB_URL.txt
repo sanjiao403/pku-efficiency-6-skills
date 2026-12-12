@@ -1,2 +1,2 @@
-https://github.com/sanjiao403/pku-efficiency-6-skills/tree/main/q01-file-mgmt-v2
-q01-file-mgmt-v2/SKILL.md
+https://github.com/sanjiao403/pku-efficiency-6-skills/tree/main/q01-file-mgmt-v2c
+q01-file-mgmt-v2c/SKILL.md
