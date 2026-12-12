@@ -1,0 +1,30 @@
+{
+  "_comment": "【合成示例，非官方案例、非正式答案】只演示 case.json 的输入形状。真实案例由平台提供，字段名可能不同：脚本会自适应 questions/qas/queries/tasks/items/probes 与 question/query/q/prompt/text。",
+  "case_id": "example-kb-qa-demo",
+  "output_contract": {
+    "case_id": "案例标识",
+    "status": "运行状态",
+    "answers": "逐题回答",
+    "claims": "证据链",
+    "citations": "引用",
+    "evidence_map": "证据映射",
+    "retrieval_log": "检索日志",
+    "documents": "文件清单",
+    "versions": "版本关系",
+    "duplicates": "重复项",
+    "conflicts": "冲突项",
+    "metrics": "指标",
+    "checks": "自检",
+    "uncertainty": "不确定性",
+    "summary": "摘要"
+  },
+  "documents": [
+    {"doc_id": "protocol", "title": "抑制剂筛选实验方案", "file": "protocol_v1.md", "version": "1"},
+    {"doc_id": "protocol", "title": "抑制剂筛选实验方案", "file": "protocol_v2.md", "version": "2"},
+    {"doc_id": "protocol", "title": "抑制剂筛选实验方案", "file": "protocol_v3.md", "version": "3"}
+  ],
+  "questions": [
+    {"qid": "Q1", "question": "最佳孵育温度是多少？", "note": "不同版本可能不同，需要版本感知"},
+    {"qid": "Q2", "question": "该项目的伦理审批编号是多少？", "note": "知识库里可能没有依据，应当弃权"}
+  ]
+}
