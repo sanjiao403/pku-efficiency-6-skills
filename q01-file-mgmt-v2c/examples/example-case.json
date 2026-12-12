@@ -1,0 +1,25 @@
+{
+  "case_id": "example-case-synthetic-001",
+  "title": "（合成示例，非官方案例）小型科研资料库落库",
+  "instructions": "把 /input 下的资料落库到 /app/output/archive，按内容判重与判版本，元数据必须带出处。",
+  "output_contract": [
+    "case_id",
+    "status",
+    "inventory",
+    "version_chain",
+    "operations_log",
+    "permissions",
+    "archive_manifest",
+    "checks",
+    "uncertainty"
+  ],
+  "materials": [
+    {"path": "data/raw/2023-04-11_样品A_读数.csv", "kind": "raw_data"},
+    {"path": "data/raw/backup/2023-04-11_样品A_读数_副本.csv", "kind": "backup"},
+    {"path": "data/raw/analysis/结果汇总_v1.md", "kind": "analysis"},
+    {"path": "data/raw/analysis/结果汇总_v2.md", "kind": "analysis"},
+    {"path": "admin/版本说明.txt", "kind": "administrative_note"},
+    {"path": "meta/样品清单.csv", "kind": "metadata_table"}
+  ],
+  "constraints": {"no_network": true, "must_copy_files": true, "note": "本文件是随包最小示例，不是平台正式案例"}
+}
